@@ -1,0 +1,375 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FlickSphere - Your Movie Universe</title>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/sweetalert2@11/dist/sweetalert2.min.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <style>
+        :root {
+            --primary-color: #4a6fa5; --secondary-color: #3a5a8a; --accent-color: #4CAF50;
+            --dark-color: #1a2639; --light-color: #222; --text-color: #fff;
+            --text-light: #fff; --skeleton-bg: #e0e0e0; --danger-color: #F44336;
+            --details-bg: #181818;
+            --skeleton-color: #2d2d2d;
+        }
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+        body { background-color: var(--light-color); color: var(--text-color); overflow-x: hidden; }
+        .container { max-width: 1200px; margin: 0 auto; padding: 0 20px; }
+        
+        .skeleton-card {
+            background-color: var(--skeleton-color); border-radius: 8px; height: 280px;
+            position: relative; overflow: hidden;
+        }
+        .skeleton-card::after {
+            content: ''; position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.08), transparent);
+            animation: shimmer 1.5s infinite;
+        }
+        @keyframes shimmer { 0% { transform: translateX(-100%); } 100% { transform: translateX(100%); } }
+
+        header { background: var(--dark-color); color: var(--text-light); padding: 15px 0; box-shadow: 0 4px 12px rgba(0,0,0,0.1); position: sticky; top: 0; z-index: 100; }
+        .header-content { display: flex; justify-content: space-between; align-items: center; }
+        .logo { font-size: 28px; font-weight: 700; }
+        
+        .header-social-icons { display: flex; gap: 15px; }
+        .header-social-icons a { color: var(--text-light); font-size: 20px; transition: all 0.3s ease; }
+        .header-social-icons a:hover { color: var(--accent-color); transform: scale(1.1); }
+        
+        .filter-nav { display: flex; justify-content: center; gap: 10px; padding: 15px 0; background-color: #2a2a2a; flex-wrap: wrap; }
+        .filter-btn { background-color: #444; color: white; border: none; padding: 8px 16px; border-radius: 20px; cursor: pointer; font-weight: 500; transition: all 0.3s ease; }
+        .filter-btn:hover { background-color: #555; }
+        .filter-btn.active { background-color: var(--accent-color); }
+
+        .search-container { padding: 20px 0; background-color: #1c1c1c; }
+        .search-bar { display: flex; max-width: 600px; margin: auto; }
+        .search-bar input { flex: 1; padding: 12px 20px; border: 1px solid #444; border-radius: 4px 0 0 4px; font-size: 16px; background: #333; color: white; outline: none; }
+        .search-bar button { background-color: var(--primary-color); color: white; border: none; padding: 0 20px; border-radius: 0 4px 4px 0; cursor: pointer; }
+        
+        #mainContent { display: block; }
+        .movie-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 20px; padding: 30px 0; }
+        .movie-card { background-color: var(--dark-color); border-radius: 8px; overflow: hidden; box-shadow: 0 4px 8px rgba(0,0,0,0.15); transition: all 0.3s ease; position: relative; height: 280px; cursor: pointer; }
+        .movie-card:hover { transform: translateY(-6px); }
+        .movie-poster { position: absolute; top: 0; left: 0; width: 100%; height: 100%; object-fit: cover; z-index: 1; }
+        .movie-info { position: absolute; bottom: 0; left: 0; width: 100%; padding: 40px 10px 10px; color: white; background: linear-gradient(to top, rgba(0,0,0,0.95) 40%, transparent 100%); z-index: 2; text-align: center; }
+        .movie-title { font-size: 16px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .movie-category { font-size: 13px; color: #ccc; margin-top: 5px; }
+
+        .load-more-container { text-align: center; padding: 20px; display: none; }
+
+        .details-page-fullscreen {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background-color: var(--details-bg); color: var(--text-light);
+            z-index: 2000; overflow-y: auto;
+            transform: translateX(100%);
+            visibility: hidden;
+            transition: transform 0.4s cubic-bezier(0.25, 0.46, 0.45, 0.94), visibility 0.4s;
+        }
+        .details-page-fullscreen.active {
+            transform: translateX(0);
+            visibility: visible;
+        }
+
+        .details-back-btn { position: fixed; top: 15px; left: 15px; background: rgba(0,0,0,0.5); border: none; color: white; font-size: 16px; padding: 8px 15px; border-radius: 20px; cursor: pointer; display: flex; align-items: center; gap: 8px; backdrop-filter: blur(5px); z-index: 10; }
+        .details-container { max-width: 900px; margin: 0 auto; padding: 70px 20px 30px 20px; }
+        .details-top-section { display: flex; gap: 25px; margin-bottom: 20px; align-items: center; }
+        .details-poster-small { width: 150px; height: 225px; object-fit: cover; border-radius: 8px; flex-shrink: 0; }
+        .details-header-info { display: flex; flex-direction: column; }
+        .details-title-new { font-size: 28px; font-weight: bold; margin-bottom: 15px; }
+        .details-tags { display: flex; flex-wrap: wrap; gap: 8px; }
+        .details-tag { background-color: #333; padding: 4px 10px; border-radius: 4px; font-size: 13px; }
+        .details-tabs { display: flex; gap: 10px; border-bottom: 1px solid #444; margin-bottom: 20px; }
+        .tab-btn { padding: 10px 20px; background: none; border: none; color: #aaa; cursor: pointer; font-size: 16px; font-weight: bold; border-bottom: 3px solid transparent; }
+        .tab-btn.active { color: var(--text-light); border-bottom-color: var(--accent-color); }
+        .details-body { display: none; }
+        .details-body.active { display: block; }
+        .info-section-title { font-size: 18px; color: var(--accent-color); margin-bottom: 10px; border-left: 3px solid var(--accent-color); padding-left: 8px; }
+        .details-description-new { font-size: 16px; line-height: 1.7; color: #ddd; margin-bottom: 30px; }
+        .trailer-container { position: relative; padding-bottom: 56.25%; height: 0; background: #000; border-radius: 8px; }
+        .trailer-container iframe { position: absolute; top: 0; left: 0; width: 100%; height: 100%; }
+        .download-links-container { text-align: center; }
+        .download-title { font-size: 20px; font-weight: bold; color: #4e8cff; margin-bottom: 20px; letter-spacing: 2px; }
+        .download-link-box { display: block; text-decoration: none; max-width: 450px; margin: 15px auto; border: 2px solid #3d6cb2; border-radius: 8px; background: linear-gradient(to right, var(--accent-color) 30%, #3d6cb2 100%); color: white; transition: transform 0.2s ease; }
+        .download-link-box:hover { transform: scale(1.03); }
+        .quality-tag { font-size: 18px; color: #ffc107; font-weight: bold; margin-bottom: 10px; }
+        .download-button-content { padding: 12px 20px; text-align: center; }
+        .download-button-content span { font-weight: bold; }
+        .download-button-content i { margin: 0 10px; }
+        .related-content-section { margin-top: 40px; border-top: 1px solid #444; padding-top: 30px; }
+        .related-content-section h3 { font-size: 20px; color: white; margin-bottom: 20px; }
+        .related-content-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 20px; }
+
+        @media (max-width: 600px) {
+            .details-top-section { flex-direction: column; align-items: center; text-align: center; }
+        }
+    </style>
+</head>
+<body>
+    <div id="mainContent">
+        <header>
+            <div class="container header-content">
+                <div class="logo">FlickSphere</div>
+                <div class="header-social-icons" id="headerSocialIcons"></div>
+            </div>
+        </header>
+        <nav class="filter-nav" id="filterNav">
+            <button class="filter-btn active" data-filter="all">All</button>
+            <button class="filter-btn" data-filter="movie">Movies</button>
+            <button class="filter-btn" data-filter="tv-show">TV Shows</button>
+            <button class="filter-btn" data-filter="web-series">Web Series</button>
+        </nav>
+        <div class="search-container">
+            <div class="container">
+                <div class="search-bar">
+                    <input type="text" id="searchInput" placeholder="Search for content...">
+                    <button id="searchButton"><i class="fas fa-search"></i></button>
+                </div>
+            </div>
+        </div>
+        <main class="container">
+            <div class="movie-grid" id="movieGrid"></div>
+            <div class="load-more-container" id="loadMoreContainer">
+                <button id="loadMoreBtn" class="filter-btn">আরো দেখুন</button>
+            </div>
+        </main>
+    </div>
+
+    <div class="details-page-fullscreen" id="detailsPage">
+        <button class="details-back-btn" id="detailsBackBtn"><i class="fas fa-arrow-left"></i> Back</button>
+        <div class="details-container">
+            <div class="details-top-section">
+                <img id="detailsPoster" src="" alt="Poster" class="details-poster-small">
+                <div class="details-header-info">
+                    <h2 id="detailsTitle" class="details-title-new"></h2>
+                    <div id="detailsTags" class="details-tags"></div>
+                </div>
+            </div>
+            <div class="details-tabs">
+                <button class="tab-btn active" data-tab="info">Info</button>
+                <button class="tab-btn" data-tab="trailer">Trailer</button>
+            </div>
+            <div id="info" class="details-body active">
+                <h3 class="info-section-title">Movie's info</h3>
+                <p id="detailsDescription" class="details-description-new"></p>
+                <div class="download-links-container">
+                    <h3 class="download-title">--== Download Links ==--</h3>
+                    <div id="downloadLinksWrapper"></div>
+                </div>
+            </div>
+            <div id="trailer" class="details-body">
+                 <h3 class="info-section-title">Official Trailer</h3>
+                 <div id="trailerWrapper" class="trailer-container"></div>
+            </div>
+             <div class="related-content-section">
+                <h3>You Might Also Like</h3>
+                <div class="related-content-grid" id="relatedContentGrid"></div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-firestore.js"></script>
+    <script>
+        const firebaseConfig = {
+            apiKey: "AIzaSyCHRrnp-Ohp5ahecwFXNQSY7dFvQpMGhjw",
+            authDomain: "flicksphere-2b449.firebaseapp.com",
+            projectId: "flicksphere-2b449",
+            storageBucket: "flicksphere-2b449.firebasestorage.app",
+            messagingSenderId: "776869841044",
+            appId: "1:776869841044:web:eaf720664864d3f2cbcc81"
+        };
+        firebase.initializeApp(firebaseConfig);
+        const db = firebase.firestore();
+
+        document.addEventListener('DOMContentLoaded', () => {
+            const movieGrid = document.getElementById('movieGrid');
+            const searchInput = document.getElementById('searchInput');
+            const detailsPage = document.getElementById('detailsPage');
+            const filterNav = document.getElementById('filterNav');
+            const loadMoreBtn = document.getElementById('loadMoreBtn');
+            const loadMoreContainer = document.getElementById('loadMoreContainer');
+            
+            let allContent = [];
+            let currentFilter = 'all';
+            let moviesToDisplay = [];
+            let renderedCount = 0;
+            const MOVIES_PER_LOAD = 10;
+
+            const showSkeletonLoader = (count) => {
+                movieGrid.innerHTML = '';
+                for (let i = 0; i < count; i++) {
+                    movieGrid.insertAdjacentHTML('beforeend', '<div class="skeleton-card"></div>');
+                }
+                loadMoreContainer.style.display = 'none';
+            };
+            
+            const renderSocialIcons = (socialLinks) => {
+                const iconsContainer = document.getElementById('headerSocialIcons');
+                iconsContainer.innerHTML = '';
+                const socialMap = { facebook: 'fab fa-facebook', youtube: 'fab fa-youtube', instagram: 'fab fa-instagram', telegram: 'fab fa-telegram' };
+                for (const key in socialMap) {
+                    if (socialLinks && socialLinks[key]) {
+                        iconsContainer.innerHTML += `<a href="${socialLinks[key]}" target="_blank" title="${key}"><i class="${socialMap[key]}"></i></a>`;
+                    }
+                }
+            };
+            
+            const fetchSettings = () => {
+                db.collection('settings').doc('appConfig').onSnapshot((doc) => {
+                    if (doc.exists) {
+                        const settings = doc.data();
+                        if (settings.socialLinks) renderSocialIcons(settings.socialLinks);
+                    }
+                });
+            };
+            
+            const loadMoreMovies = () => {
+                const newMoviesToLoad = moviesToDisplay.slice(renderedCount, renderedCount + MOVIES_PER_LOAD);
+                if (renderedCount === 0) {
+                    movieGrid.innerHTML = '';
+                }
+                newMoviesToLoad.forEach(movie => {
+                    movieGrid.insertAdjacentHTML('beforeend', `
+                        <div class="movie-card" data-id="${movie.id}">
+                            <img src="${movie.poster}" alt="${movie.title}" class="movie-poster" onerror="this.onerror=null;this.src='https://via.placeholder.com/180x280.png?text=No+Image';">
+                            <div class="movie-info">
+                                <h3 class="movie-title" title="${movie.title}">${movie.title}</h3>
+                                <p class="movie-category">${movie.category}</p>
+                            </div>
+                        </div>`);
+                });
+                renderedCount += newMoviesToLoad.length;
+                loadMoreContainer.style.display = (renderedCount < moviesToDisplay.length) ? 'block' : 'none';
+            };
+            
+            const filterAndRenderGrid = () => {
+                showSkeletonLoader(MOVIES_PER_LOAD);
+                setTimeout(() => {
+                    let contentToDisplay = allContent;
+                    if (currentFilter !== 'all') {
+                        contentToDisplay = contentToDisplay.filter(item => item.type === currentFilter);
+                    }
+                    const searchQuery = searchInput.value.toLowerCase().trim();
+                    if (searchQuery) {
+                        contentToDisplay = contentToDisplay.filter(m => m.title.toLowerCase().includes(searchQuery) || m.category.toLowerCase().includes(searchQuery));
+                    }
+                    moviesToDisplay = contentToDisplay;
+                    renderedCount = 0;
+                    loadMoreMovies();
+                    if (moviesToDisplay.length === 0) {
+                        movieGrid.innerHTML = `<p style="grid-column: 1 / -1; text-align: center;">No content found.</p>`;
+                    }
+                }, 300);
+            };
+            
+            const showMovieDetails = (movie) => {
+                if (!movie) return;
+                detailsPage.classList.add('active');
+                detailsPage.scrollTop = 0;
+                
+                document.getElementById('detailsPoster').src = movie.poster || '';
+                document.getElementById('detailsTitle').innerText = movie.title || 'No Title';
+
+                const tagsContainer = document.getElementById('detailsTags');
+                tagsContainer.innerHTML = '';
+                if(movie.category) movie.category.split(',').forEach(cat => { tagsContainer.innerHTML += `<span class="details-tag">${cat.trim()}</span>`; });
+                if(movie.downloadLinks?.['1080p']) tagsContainer.innerHTML += `<span class="details-tag">1080p</span>`;
+                if(movie.downloadLinks?.['720p']) tagsContainer.innerHTML += `<span class="details-tag">720p</span>`;
+                if(movie.downloadLinks?.['480p']) tagsContainer.innerHTML += `<span class="details-tag">480p</span>`;
+
+                document.getElementById('detailsDescription').innerText = movie.description || 'No description available.';
+
+                const downloadWrapper = document.getElementById('downloadLinksWrapper');
+                downloadWrapper.innerHTML = '';
+                let hasLinks = false;
+                ['1080p', '720p', '480p'].forEach(q => {
+                    if (movie.downloadLinks?.[q]?.url) {
+                        hasLinks = true;
+                        const size = movie.downloadLinks[q].size ? `[${movie.downloadLinks[q].size}]` : '';
+                        downloadWrapper.innerHTML += `<div><h4 class="quality-tag">${q}</h4><a href="${movie.downloadLinks[q].url}" class="download-link-box" target="_blank"><div class="download-button-content"><i class="fas fa-bolt"></i><span>CLICK HERE TO DOWNLOAD ${size}</span><i class="fas fa-bolt"></i></div></a></div>`;
+                    }
+                });
+                if(!hasLinks) downloadWrapper.innerHTML = '<p>No download links available.</p>';
+
+                const trailerWrapper = document.getElementById('trailerWrapper');
+                const trailerTabBtn = document.querySelector('.tab-btn[data-tab="trailer"]');
+                if (movie.trailerUrl) {
+                    trailerWrapper.innerHTML = `<iframe src="${movie.trailerUrl}" frameborder="0" allowfullscreen></iframe>`;
+                    trailerTabBtn.style.display = 'block';
+                } else {
+                    trailerWrapper.innerHTML = '<p>Trailer not available.</p>';
+                    trailerTabBtn.style.display = 'none';
+                }
+                document.querySelector('.tab-btn.active')?.classList.remove('active');
+                document.querySelector('.details-body.active')?.classList.remove('active');
+                document.querySelector('.tab-btn[data-tab="info"]').classList.add('active');
+                document.getElementById('info').classList.add('active');
+                renderRelatedContent(movie);
+            };
+            
+            const hideMovieDetails = () => {
+                detailsPage.classList.remove('active');
+            };
+
+            const renderRelatedContent = (currentMovie) => {
+                const relatedGrid = document.getElementById('relatedContentGrid');
+                relatedGrid.innerHTML = '';
+                const related = allContent.filter(m => m.id !== currentMovie.id && m.category.split(',')[0] === currentMovie.category.split(',')[0]).slice(0, 4);
+                related.forEach(movie => {
+                     relatedGrid.insertAdjacentHTML('beforeend', `<div class="movie-card" data-id="${movie.id}"><img src="${movie.poster}" class="movie-poster"><div class="movie-info"><h3 class="movie-title">${movie.title}</h3></div></div>`);
+                });
+            };
+
+            const fetchAllContent = () => {
+                db.collection('movies').orderBy('createdAt', 'desc').onSnapshot(snapshot => {
+                    allContent = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+                    filterAndRenderGrid();
+                }, error => {
+                    console.error("Error fetching content:", error);
+                    movieGrid.innerHTML = `<p style="grid-column: 1 / -1; text-align: center;">Failed to load content.</p>`;
+                });
+            };
+            
+            const initializeApp = () => {
+                showSkeletonLoader(MOVIES_PER_LOAD);
+                fetchSettings();
+                fetchAllContent();
+            };
+
+            const cardClickListener = (e) => {
+                const card = e.target.closest('.movie-card');
+                if (card) {
+                    const movie = allContent.find(m => m.id === card.dataset.id);
+                    if (movie) showMovieDetails(movie);
+                }
+            };
+            movieGrid.addEventListener('click', cardClickListener);
+            document.getElementById('relatedContentGrid').addEventListener('click', cardClickListener);
+            document.getElementById('detailsBackBtn').addEventListener('click', hideMovieDetails);
+            document.querySelector('.details-tabs').addEventListener('click', (e) => {
+                if(e.target.classList.contains('tab-btn')) {
+                    document.querySelector('.tab-btn.active').classList.remove('active');
+                    document.querySelector('.details-body.active').classList.remove('active');
+                    e.target.classList.add('active');
+                    document.getElementById(e.target.dataset.tab).classList.add('active');
+                }
+            });
+            searchInput.addEventListener('input', filterAndRenderGrid);
+            document.getElementById('searchButton').addEventListener('click', filterAndRenderGrid);
+            filterNav.addEventListener('click', (e) => {
+                if(e.target.classList.contains('filter-btn') && !e.target.classList.contains('active')) {
+                    filterNav.querySelector('.active').classList.remove('active');
+                    e.target.classList.add('active');
+                    currentFilter = e.target.dataset.filter;
+                    filterAndRenderGrid();
+                }
+            });
+            loadMoreBtn.addEventListener('click', loadMoreMovies);
+
+            initializeApp();
+        });
+    </script>
+</body>
+</html>
